@@ -102,6 +102,9 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
 
     private static final int PORTAL_ID = 43729;
 
+    private static final int CATALYTIC_ENERGY_VARBIT_ID = 13685;
+    private static final int ELEMENTAL_ENERGY_VARBIT_ID = 13686;
+
     private static final String REWARD_POINT_REGEX = "Total elemental energy:[^>]+>([\\d,]+).*Total catalytic energy:[^>]+>([\\d,]+).";
     private static final Pattern REWARD_POINT_PATTERN = Pattern.compile(REWARD_POINT_REGEX);
     private static final String CHECK_POINT_REGEX = "You have (\\d+) catalytic energy and (\\d+) elemental energy";
@@ -473,9 +476,13 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
 
     @Subscribe
     public void onVarbitChanged(VarbitChanged event) {
-        if (!isInMainRegion && !isInMinigame) return;
-        currentElementalRewardPoints = Math.max(0, client.getVarbitValue(13686));
-        currentCatalyticRewardPoints = Math.max(0, client.getVarbitValue(13685));
+        // Only react to the energy varbits themselves. They keep the finished game's values until the next game starts,
+        // so re-reading them on unrelated changes would undo the clear done when the reward points are awarded.
+        if (event.getVarbitId() == ELEMENTAL_ENERGY_VARBIT_ID) {
+            currentElementalRewardPoints = Math.max(0, event.getValue());
+        } else if (event.getVarbitId() == CATALYTIC_ENERGY_VARBIT_ID) {
+            currentCatalyticRewardPoints = Math.max(0, event.getValue());
+        }
     }
 
     @Subscribe
@@ -516,6 +523,9 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
             // Use replaceAll to remove thousands separators from the text
             elementalRewardPoints = Integer.parseInt(rewardPointMatcher.group(1).replaceAll(",", ""));
             catalyticRewardPoints = Integer.parseInt(rewardPointMatcher.group(2).replaceAll(",", ""));
+            // The totals above already include this game's energy, so clear it to avoid counting it twice
+            currentElementalRewardPoints = 0;
+            currentCatalyticRewardPoints = 0;
         }
         //log.info(msg);
     }
