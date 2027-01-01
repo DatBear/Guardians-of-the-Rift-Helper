@@ -161,6 +161,8 @@ public class GuardiansOfTheRiftHelperOverlay extends Overlay {
 
             var imgLocation = Perspective.getCanvasImageLocation(client, guardian.getLocalLocation(), img, RUNE_IMAGE_OFFSET);
             var millis = ChronoUnit.MILLIS.between(Instant.now(), info.spawnTime.get().plusMillis((long) Math.floor(GUARDIAN_TICK_COUNT * 600)));
+            // Guardians stop rotating when a game ends, so the timer can run out while one is still active
+            millis = Math.max(0, millis);
             var timeRemainingText = "" + (Math.round(millis / 100) / 10d);
             var strBounds = graphics.getFontMetrics().getStringBounds(timeRemainingText, graphics);
             var textLocation = Perspective.getCanvasTextLocation(client, graphics, guardian.getLocalLocation(), timeRemainingText, RUNE_IMAGE_OFFSET + 60);

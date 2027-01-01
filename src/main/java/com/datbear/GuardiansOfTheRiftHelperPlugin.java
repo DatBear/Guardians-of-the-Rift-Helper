@@ -184,6 +184,8 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
     private int lastElementalRuneSprite;
     private int lastCatalyticRuneSprite;
     private boolean areGuardiansNeeded = false;
+    // True from when the rifts close after a game until the next game starts
+    private boolean areRiftsClosed = false;
     private int entryBarrierClickCooldown = 0;
 
     private final Map<String, String> expandCardinal = new HashMap<>() {
@@ -305,6 +307,11 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
             entryBarrierClickCooldown--;
         }
 
+        if (!isInMainRegion && !isInMinigame) {
+            // The message for the next game starting can't be seen from outside
+            areRiftsClosed = false;
+        }
+
         activeGuardians.removeIf(ag -> {
             Animation anim = ((DynamicObject) ag.getRenderable()).getAnimation();
             return anim == null || anim.getId() != GUARDIAN_ACTIVE_ANIM;
@@ -312,7 +319,8 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
 
         for (GameObject guardian : guardians) {
             Animation animation = ((DynamicObject) guardian.getRenderable()).getAnimation();
-            if (animation != null && animation.getId() == GUARDIAN_ACTIVE_ANIM) {
+            // Guardians can keep their active animation between games even though their rifts are closed
+            if (!areRiftsClosed && animation != null && animation.getId() == GUARDIAN_ACTIVE_ANIM) {
                 activeGuardians.add(guardian);
             }
         }
@@ -384,6 +392,7 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
                 if (optionalGuardian.isPresent()) {
                     var currentGuardian = optionalGuardian.get();
                     currentGuardian.spawn();
+                    areRiftsClosed = false;
                     if (currentGuardian.notifyFunc.apply(config).isEnabled()) {
                         var condition = config.notifyGuardianCondition();
                         if (condition == NotifyGuardianCondition.Always || (condition == NotifyGuardianCondition.Have_Guardian_Essence && hasAnyGuardianEssence) || (condition == NotifyGuardianCondition.Full_Inventory && hasFullInventory)) {
@@ -494,9 +503,12 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
             gameStarted = Optional.of(Instant.now());
             isFirstPortal = true;
             hasNotifiedFirstRift = false;
+            areRiftsClosed = false;
         } else if (msg.contains("The rift will become active in 30 seconds.")) {
             hasNotifiedGameStart = config.beforeGameStartSeconds() > 30;
             nextGameStart = Optional.of(Instant.now().plusSeconds(30));
+            // The rifts stay open for 30 seconds after a game ends, which is 30 seconds before the next one starts
+            closeRifts();
         } else if (msg.contains("The rift will become active in 10 seconds.")) {
             nextGameStart = Optional.of(Instant.now().plusSeconds(10));
             hasNotifiedGameStart = config.beforeGameStartSeconds() > 10;
@@ -581,6 +593,12 @@ public class GuardiansOfTheRiftHelperPlugin extends Plugin {
         }
 
         menu.setMenuEntries(entries);
+    }
+
+    private void closeRifts() {
+        areRiftsClosed = true;
+        activeGuardians.clear();
+        GuardianInfo.ALL.forEach(GuardianInfo::despawn);
     }
 
     private void reset() {
